@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Application</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system;}
+body{
+  height:100vh;
+  overflow:hidden;
+  transition:0.6s;
+  background:linear-gradient(to top,#4facfe,#00f2fe);
+}
+
+.sun{
+  position:absolute;
+  width:140px;height:140px;
+  background:radial-gradient(circle,#ffd700,#ff8c00);
+  border-radius:50%;
+  box-shadow:0 0 120px orange;
+  top:80px;right:120px;
+  opacity:0;transition:0.5s;
+}
+
+.clouds{
+  position:absolute;
+  width:100%;
+  height:200px;
+  top:60px;
+  pointer-events:none;
+}
+
+.cloud{
+  position:absolute;
+  width:220px;height:80px;
+  background:#fff;
+  border-radius:80px;
+  opacity:0.9;
+  animation:moveCloud 40s linear infinite;
+}
+
+.cloud.dark{
+  background:linear-gradient(to bottom,#3a3a3a,#1c1c1c);
+  box-shadow:0 0 40px rgba(0,0,0,0.6);
+  animation:none;
+}
+
+@keyframes moveCloud{
+  from{transform:translateX(-300px);}
+  to{transform:translateX(130vw);}
+}
+
+.rain{position:absolute;width:100%;height:100%;pointer-events:none;}
+.drop{
+  position:absolute;width:2px;height:18px;
+  background:white;
+  animation:fall linear infinite;
+}
+@keyframes fall{
+  from{transform:translateY(0);}
+  to{transform:translateY(100vh);}
+}
+
+.lightning{
+  position:absolute;width:100%;height:100%;
+  background:white;opacity:0;
+}
+
+.search{
+  position:absolute;
+  top:30px;left:50%;
+  transform:translateX(-50%);
+  width:350px;display:flex;
+  background:rgba(255,255,255,0.2);
+  backdrop-filter:blur(20px);
+  border-radius:30px;overflow:hidden;
+}
+.search input{
+  flex:1;padding:14px;border:none;
+  background:transparent;color:white;
+  font-size:16px;outline:none;
+}
+.search button{
+  padding:14px 20px;border:none;
+  background:rgba(255,255,255,0.3);
+  color:white;font-weight:bold;cursor:pointer;
+}
+
+.panel{
+  position:absolute;
+  left:50%;transform:translateX(-50%);
+  bottom:-500px;
+  width:100%;max-width:500px;
+  height:400px;
+  background:rgba(255,255,255,0.15);
+  backdrop-filter:blur(30px);
+  border-radius:40px 40px 0 0;
+  padding:30px;color:white;text-align:center;
+  transition:0.6s cubic-bezier(.17,.67,.83,.67);
+}
+.panel.show{bottom:0;}
+
+.city{font-size:32px;}
+.temp{font-size:70px;font-weight:bold;}
+.condition{font-size:26px;margin:10px 0 20px;}
+.week{display:flex;justify-content:space-between;font-size:14px;}
+</style>
+</head>
+
+<body>
+
+<div class="sun" id="sun"></div>
+<div class="clouds" id="clouds"></div>
+<div class="rain" id="rain"></div>
+<div class="lightning" id="lightning"></div>
+
+<div class="search">
+  <input type="text" id="cityInput" placeholder="Enter city">
+  <button onclick="generateWeather()">Search</button>
+</div>
+
+<div class="panel" id="panel">
+  <div class="city" id="cityName"></div>
+  <div class="temp" id="temperature"></div>
+  <div class="condition" id="condition"></div>
+  <div class="week" id="week"></div>
+</div>
+
+<script>
+
+const weatherTypes=["Sunny","Cloudy","Rain","Thunderstorm"];
+let lightningInterval=null;
+
+function resetAll(){
+  document.getElementById("sun").style.opacity=0;
+  document.getElementById("clouds").innerHTML="";
+  document.getElementById("rain").innerHTML="";
+  document.getElementById("lightning").style.opacity=0;
+  if(lightningInterval){
+    clearInterval(lightningInterval);
+    lightningInterval=null;
+  }
+}
+
+function generateWeather(){
+
+  const city=document.getElementById("cityInput").value.trim();
+  if(city===""){alert("Enter city");return;}
+
+  resetAll();
+
+  const condition=weatherTypes[Math.floor(Math.random()*weatherTypes.length)];
+  const temp=Math.floor(Math.random()*10)+25;
+
+  document.getElementById("cityName").innerText=city.toUpperCase();
+  document.getElementById("temperature").innerText=temp+"°C";
+  document.getElementById("condition").innerText=condition;
+
+  createWeek(temp);
+
+  document.getElementById("panel").classList.add("show");
+
+  applyWeather(condition);
+}
+
+function applyWeather(condition){
+
+  const sun=document.getElementById("sun");
+
+  if(condition==="Sunny"){
+    document.body.style.background="linear-gradient(to top,#56ccf2,#2f80ed)";
+    sun.style.opacity=1;
+    createClouds(2,false,true); // moving clouds
+  }
+
+  if(condition==="Cloudy"){
+    document.body.style.background="linear-gradient(to top,#bdc3c7,#2c3e50)";
+    createClouds(4,false,true); // only clouds moving
+  }
+
+  if(condition==="Rain"){
+    document.body.style.background="linear-gradient(to top,#373b44,#4286f4)";
+    createClouds(5,true,false); // dark stopped clouds
+    createRain();
+  }
+
+  if(condition==="Thunderstorm"){
+    document.body.style.background="linear-gradient(to top,#232526,#414345)";
+    createClouds(6,true,false);
+    createRain();
+    startLightning();
+  }
+}
+
+function createClouds(count,dark,move){
+  const container=document.getElementById("clouds");
+  for(let i=0;i<count;i++){
+    const cloud=document.createElement("div");
+    cloud.classList.add("cloud");
+    if(dark) cloud.classList.add("dark");
+
+    cloud.style.left=(i*15)+"%";
+    cloud.style.top=(Math.random()*60)+"px";
+
+    if(!move){
+      cloud.style.animation="none";
+    }
+
+    container.appendChild(cloud);
+  }
+}
+
+function createRain(){
+  const rain=document.getElementById("rain");
+  const clouds=document.querySelectorAll(".cloud");
+
+  clouds.forEach(cloud=>{
+    const rect=cloud.getBoundingClientRect();
+    for(let i=0;i<35;i++){
+      const drop=document.createElement("div");
+      drop.classList.add("drop");
+      drop.style.left=rect.left + Math.random()*rect.width+"px";
+      drop.style.top=rect.bottom+"px";
+      drop.style.animationDuration=(0.5+Math.random())+"s";
+      rain.appendChild(drop);
+    }
+  });
+}
+
+function startLightning(){
+  const lightning=document.getElementById("lightning");
+  lightningInterval=setInterval(()=>{
+    lightning.style.opacity=1;
+    setTimeout(()=>lightning.style.opacity=0,120);
+  },2000);
+}
+
+function createWeek(baseTemp){
+  const week=document.getElementById("week");
+  const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  week.innerHTML="";
+  days.forEach(day=>{
+    const t=baseTemp+(Math.floor(Math.random()*5)-2);
+    week.innerHTML+=`<div>${day}<br>${t}°</div>`;
+  });
+}
+
+</script>
+
+</body>
+</html>
